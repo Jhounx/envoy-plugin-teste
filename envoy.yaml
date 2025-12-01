@@ -1,0 +1,60 @@
+static_resources:
+  clusters:
+  - name: backend_service
+    connect_timeout: 5s
+    type: LOGICAL_DNS
+    dns_lookup_family: V4_ONLY
+    lb_policy: ROUND_ROBIN
+    load_assignment:
+      cluster_name: backend_service
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: httpbin.org
+                port_value: 80
+  listeners:
+  - name: listener_0
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 8080 }
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress_http
+          route_config:
+            name: local_route
+            virtual_hosts:
+            - name: local_service
+              domains: ["*"]
+              routes:
+              - match: { prefix: "/" }
+                route:
+                  cluster: backend_service
+                  timeout: 30s
+          http_filters:
+          - name: envoy.filters.http.wasm
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm
+              config:
+                name: "jwt-wasm"
+                root_id: "jwt_root"
+                configuration:
+                  "@type": "type.googleapis.com/google.protobuf.StringValue"
+                  value: "{\"private_key\": \"-----BEGIN PRIVATE KEY-----\\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDOp4kkEpILxqbn\\nDGKyh55KOV8sUCnBNyQMZNeQH2bu1FcQOoLiB/vuaDPDWUC56OCa715M84YbQA1s\\nOHFpmAfrgJtXAwYJoKtmhMrzO34rqZJKzUrakJDqbV9yxjU7EPvSERXp0nCZ5HLu\\n6cQwn3vNCxUQ2mgC8D0f+TJFqWKLXVAFhzm2VCmZ/aGlQClFPgzdYp0Vi/Rl9reU\\nsGNWAiS8sshUXlYgfzorc4g3JKjT8cej6GEs2SaiWz+Z6WJNgHObqh8LH9WOKjqK\\ns4ORyxQYBOOD+JkOJ06CoLPbF79B7eUYUTtBaWlRc+F++Uy93pi6H+CiOvb+0Sdy\\nBCzz1n8RAgMBAAECggEADs2mR6rbYqPRMKec2dZYbs93i3p2FUDMkKU4Ils3gcf8\\n8R0J42RoRfqZq6aU+gROM5cOSaOfsYvH8l7ENAjXl2WD6yqcp/umD47XZW9XcUwB\\nPmHAmRHGSb66OcPsS/4CVfjSmahxF7sLRyVAgC2qfgSLVqTYks5QCJ5unRoeRKaS\\nYndor5VGQuKdCfnC32PunjDmqvTU4LWIIVZvPKilEWagJgejHUJ6cxJk4U1wpvhb\\nJUrA5HrA33LMCi1UL7mav8tfQNJan7a7hXQp0FKkUFTkqeOh4D+cwsVikRHULDTp\\nt+KErekWZQGxgD0W/BOisIS1cCU+7Qiif5rB7vlZaQKBgQD3emdN9axqXAppnq5h\\n7rqsR3tWEJ4qDKrAKGWDSw87PiFs7hDGUd2OO+3WWW9MhLaDM9ZKyI9QyyTNKS/j\\n8lh/uj2RJ8LLQ1bGSZTupLbF3d4KaSXxJwGcTGXuKj47uabuoPaDj6wzbT47Shi7\\nU9mX36bnXLjwudpBogAM6cyaiQKBgQDVxUIy2Nk28rRznaLxjoNSgo7Gf68Kr4qk\\n9avtsNSDO9NbS7QsYiGfawyO2oV6fztC0jCnxVZ81EP93okebyAn/Ws3NU9eojEM\\ntFwHn/SKfBhUYDsWcVB9B9KyMtsfdBGp0HN2zNU/pbMB7HSx0ssSFxvwuZma4joZ\\nEKCnGTd+SQKBgGwv3H1eSvNsLTkjH4S8gmrSDP8A4MPtKbA7eLU+2PfDH4WpRTgN\\njdeiJ0Uvb9J5qfgNbz7eEpj1Va9CtCboSPv9hPCx+xw04fhpLmxtIWG6rljKwsV7\\nkd6sH1tQqEgfzvQ+9cVpx5Pry+rLZ6hs7ZDROvuls0u5U8qhcXgztThRAoGAOnE0\\nWOxZ7iDKXrVg/8MjeeJBoFj2BOja8aBMga4PW1V2wgXfWyb05D2C8GcjiMrR68HF\\nFYjozTXG5Nf7Crv8wZIRxsUnTsrut/dzFY6Qb2/fwumQHeGazKPf4WHv8BhuX8ui\\nVX9IaZ8mYkc/3AGyDN8Of3BuYx6oHYQjN6u4NSkCgYB+gRb+gIo1HdjrBZO7mEmi\\ny2jiIVpAFqw+6uzjAEJC+oMQCRctSn+M+6xWAwPWS6zf6I7dFGkE5LyUKvNzB8Lu\\nyMboL+zIwznwljffHEHKWqvBahqQrOUdhgwTBuoTTF0epinYLjUoDiFnG8Ru2p4W\\nO7/Q1jfP0j0Sh3YmBxjwnA==\\n-----END PRIVATE KEY-----\"}"
+                vm_config:
+                  runtime: "envoy.wasm.runtime.v8"
+                  code:
+                    local:
+                      filename: "/plugin/envoy-wasm-jwt.wasm"
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+admin:
+  access_log_path: "/dev/null"
+  address:
+    socket_address: { address: 0.0.0.0, port_value: 8001 }
+

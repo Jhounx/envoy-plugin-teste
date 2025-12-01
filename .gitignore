@@ -1,0 +1,15 @@
+# Rust
+wasm/target/
+
+# Chaves (não commitar em produção!)
+keys/*.pem
+
+# Docker
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
